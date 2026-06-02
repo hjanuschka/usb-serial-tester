@@ -28,17 +28,11 @@ try {
   $patchedBoards = $patchedBoards.Replace('feather52840sense.build.usb_product="Feather nRF52840 Sense"', 'feather52840sense.build.usb_product="dino USB"')
   Set-Content -Path $boards -Value $patchedBoards -NoNewline
 
-  # Remove the CDC iInterface string. This makes unpatched Chrome/Windows fall
-  # back to the generic serial-port naming path, while patched Chrome can still
-  # recover the parent USB product string: "dino USB".
-  $patchedCdc = $originalCdc.Replace(
-    '  this->setStringDescriptor("TinyUSB Serial");' + "`n" + '  TinyUSBDevice.addInterface(*this);',
-    '  // Intentionally no iInterface string: reproduce generic Windows serial naming.' + "`n" + '  TinyUSBDevice.addInterface(*this);')
-  if ($patchedCdc -eq $originalCdc) {
-    $patchedCdc = $originalCdc.Replace(
-      '  this->setStringDescriptor("TinyUSB Serial");' + "`r`n" + '  TinyUSBDevice.addInterface(*this);',
-      '  // Intentionally no iInterface string: reproduce generic Windows serial naming.' + "`r`n" + '  TinyUSBDevice.addInterface(*this);')
-  }
+  # Force the CDC iInterface string to the generic name Windows/old Chrome often
+  # expose for usbser ports. The parent USB product remains "dino USB", so the
+  # Chromium fix should show "dino USB - USB Serial Device" instead of only the
+  # generic serial name.
+  $patchedCdc = $originalCdc.Replace('this->setStringDescriptor("TinyUSB Serial");', 'this->setStringDescriptor("USB Serial Device");')
   if ($patchedCdc -eq $originalCdc) {
     throw "Could not patch TinyUSB CDC interface string"
   }

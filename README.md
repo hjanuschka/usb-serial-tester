@@ -24,14 +24,15 @@ The script temporarily patches the Adafruit nRF52 board package to build with:
 
 - USB manufacturer: `Dino Labs`
 - USB product: `dino USB`
-- no CDC interface string
+- CDC interface string: `USB Serial Device`
 
 Then it compiles/uploads the sketch and restores the board package files.
 
 Why this is needed: the Adafruit nRF52 core starts TinyUSB before `setup()`, so
-changing descriptors in the sketch is too late for first enumeration. Removing
-the CDC interface string makes unpatched Chrome/Windows exercise the generic
-serial-port naming path.
+changing descriptors in the sketch is too late for first enumeration. Forcing
+the CDC interface string to `USB Serial Device` makes unpatched Chrome/Windows
+exercise the generic serial-port naming path while the parent USB product string
+stays `dino USB`.
 
 ## Windows verification
 
@@ -50,6 +51,6 @@ Expected signal:
 
 - Windows serial port friendly name: `USB Serial Device (COMx)`
 - USB composite device product string: `dino USB`
-- CDC interface string absent/generic
+- CDC interface string: `USB Serial Device`
 - Unpatched Chrome should show generic `USB Serial Device (COMx)`
-- Chrome with the fix should show `dino USB`, not only `USB Serial Device`.
+- Chrome with the fix should show `dino USB - USB Serial Device (COMx)`, not only `USB Serial Device`.
