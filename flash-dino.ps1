@@ -15,17 +15,40 @@ if (!(Test-Path $boards)) {
   throw "Adafruit nRF52 boards.txt not found at $boards"
 }
 
-$original = Get-Content $boards -Raw
+$cdc = Join-Path $env:LOCALAPPDATA "Arduino15\packages\adafruit\hardware\nrf52\1.7.0\libraries\Adafruit_TinyUSB_Arduino\src\arduino\Adafruit_USBD_CDC.cpp"
+if (!(Test-Path $cdc)) {
+  throw "Adafruit TinyUSB CDC source not found at $cdc"
+}
+
+$originalBoards = Get-Content $boards -Raw
+$originalCdc = Get-Content $cdc -Raw
 try {
-  $patched = $original
-  $patched = $patched.Replace('feather52840sense.build.usb_manufacturer="Adafruit"', 'feather52840sense.build.usb_manufacturer="Dino Labs"')
-  $patched = $patched.Replace('feather52840sense.build.usb_product="Feather nRF52840 Sense"', 'feather52840sense.build.usb_product="dino USB"')
-  Set-Content -Path $boards -Value $patched -NoNewline
+  $patchedBoards = $originalBoards
+  $patchedBoards = $patchedBoards.Replace('feather52840sense.build.usb_manufacturer="Adafruit"', 'feather52840sense.build.usb_manufacturer="Dino Labs"')
+  $patchedBoards = $patchedBoards.Replace('feather52840sense.build.usb_product="Feather nRF52840 Sense"', 'feather52840sense.build.usb_product="dino USB"')
+  Set-Content -Path $boards -Value $patchedBoards -NoNewline
+
+  # Remove the CDC iInterface string. This makes unpatched Chrome/Windows fall
+  # back to the generic serial-port naming path, while patched Chrome can still
+  # recover the parent USB product string: "dino USB".
+  $patchedCdc = $originalCdc.Replace(
+    '  this->setStringDescriptor("TinyUSB Serial");' + "`n" + '  TinyUSBDevice.addInterface(*this);',
+    '  // Intentionally no iInterface string: reproduce generic Windows serial naming.' + "`n" + '  TinyUSBDevice.addInterface(*this);')
+  if ($patchedCdc -eq $originalCdc) {
+    $patchedCdc = $originalCdc.Replace(
+      '  this->setStringDescriptor("TinyUSB Serial");' + "`r`n" + '  TinyUSBDevice.addInterface(*this);',
+      '  // Intentionally no iInterface string: reproduce generic Windows serial naming.' + "`r`n" + '  TinyUSBDevice.addInterface(*this);')
+  }
+  if ($patchedCdc -eq $originalCdc) {
+    throw "Could not patch TinyUSB CDC interface string"
+  }
+  Set-Content -Path $cdc -Value $patchedCdc -NoNewline
 
   & $cli compile --clean --fqbn $Fqbn .\usb_serial_tester
   & $cli upload -p $Port --fqbn $Fqbn .\usb_serial_tester
 } finally {
-  Set-Content -Path $boards -Value $original -NoNewline
+  Set-Content -Path $boards -Value $originalBoards -NoNewline
+  Set-Content -Path $cdc -Value $originalCdc -NoNewline
 }
 
 Write-Host "Flashed dino USB firmware to $Port"
